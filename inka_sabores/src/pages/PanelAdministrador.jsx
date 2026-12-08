@@ -9,7 +9,7 @@ import GestionPlatos from '../components/admin/GestionPlatos';
 
 export default function PanelAdministrador({ cerrarSesion, volverWeb }) {
   // Datos globales desde la API (Context + useReducer)
-  const { mesas, mesasActivas, reservas, bloqueos, recargarReservas, recargarBloqueos } = useRestaurante();
+  const { mesas, mesasActivas, reservas, bloqueos, recargarMesas, recargarReservas, recargarBloqueos } = useRestaurante();
   const hoy = fechaHoy();
 
   // Nombres de todas las mesas registradas en la base de datos
@@ -47,13 +47,21 @@ export default function PanelAdministrador({ cerrarSesion, volverWeb }) {
 
   const reservasDelDia = useMemo(() => reservas.filter((r) => r.fecha === fechaFiltro), [reservas, fechaFiltro]);
 
-  // Mesas inhabilitadas ese día: bloqueos por incidente + mesas "Fuera de servicio" (desde Gestión de Mesas)
+  // Mesas inhabilitadas del dia
   const bloqueadasDelDia = useMemo(() => {
-    const porIncidente = bloqueos.filter((b) => b.fecha === fechaFiltro);
-    const fueraDeServicio = mesas
-      .filter((m) => m.estadomesa !== "Disponible")
-      .map((m) => ({ id: `fs-${m.idmesa}`, mesa: m.nombremesa, motivo: "Mesa fuera de servicio (Gestión de Mesas)", permanente: true }));
-    return [...porIncidente, ...fueraDeServicio];
+  const porIncidente = bloqueos.filter((b) => b.fecha === fechaFiltro);
+  const mesasConIncidente = new Set(porIncidente.map((b) => b.mesa));
+
+  const fueraDeServicio = mesas
+    .filter((m) => m.estadomesa !== "Disponible" && !mesasConIncidente.has(m.nombremesa))
+    .map((m) => ({
+      id: `fs-${m.idmesa}`,
+      mesa: m.nombremesa,
+      motivo: "Mesa fuera de servicio (Gestión de Mesas)",
+      permanente: true
+    }));
+
+  return [...porIncidente, ...fueraDeServicio];
   }, [bloqueos, mesas, fechaFiltro]);
 
   const reservasPendientesCount = reservas.filter(r => r.estado === "Pendiente de validación").length;
@@ -74,10 +82,18 @@ export default function PanelAdministrador({ cerrarSesion, volverWeb }) {
     return r.estado === filtroMostrarPagos;
   });
 
-  const totalReservasDia = reservasDelDia.length;
-  const comensalesEsperados = reservasDelDia.reduce((acc, r) => acc + (parseInt(r.personas) || 1), 0);
-  const mesasOcupadasCount = new Set(reservasDelDia.filter(r => r.estado !== "Cancelada").map((r) => r.mesa)).size;
-  const mesasInhabilitadasCount = bloqueadasDelDia.length;
+  const reservasActivasDia = useMemo(
+    () => reservasDelDia.filter((r) => r.estado !== "Cancelada"),
+    [reservasDelDia]
+  );
+
+  const totalReservasDia = reservasActivasDia.length;
+  const comensalesEsperados = reservasActivasDia.reduce(
+    (acc, r) => acc + (parseInt(r.personas) || 1),
+    0
+  );
+  const mesasOcupadasCount = new Set(reservasActivasDia.map((r) => r.mesa)).size;
+  const mesasInhabilitadasCount = new Set(bloqueadasDelDia.map((b) => b.mesa)).size;
   const mesasOperativasTotal = nombresMesas.length - mesasInhabilitadasCount;
   const porcentajeOcupacion = mesasOperativasTotal > 0 ? Math.round((mesasOcupadasCount / mesasOperativasTotal) * 100) : 100;
 
@@ -181,7 +197,7 @@ export default function PanelAdministrador({ cerrarSesion, volverWeb }) {
         motivo: motivoIncidente,
         cancelarReservas: cancelarReservasExistentes
       });
-      await Promise.all([recargarBloqueos(), recargarReservas()]);
+      await Promise.all([recargarBloqueos(), recargarReservas(), recargarMesas()]);
       setModalBloqueoAbierto(false);
       Swal.fire("Mesa bloqueada", result.message, "success");
     } catch (error) {
@@ -197,7 +213,7 @@ export default function PanelAdministrador({ cerrarSesion, volverWeb }) {
     }
     try {
       const result = await api.eliminarBloqueo(bloqueo.id);
-      await recargarBloqueos();
+      await Promise.all([recargarBloqueos(), recargarMesas()]);
       Swal.fire({ icon: "success", title: result.message, timer: 1500, showConfirmButton: false });
     } catch (error) {
       Swal.fire("Error", error.message, "error");
