@@ -3,7 +3,7 @@
 // Todas las llamadas fetch del proyecto están aquí
 // ==========================================
 // Backend Laravel servido por Apache de XAMPP (puerto 8081), igual que en clase
-export const API_URL = "http://localhost:/inka_sabores_api/public/api";
+export const API_URL = "http://localhost:8081/inka_sabores_api/public/api";
 
 // Función base: hace el fetch y devuelve el JSON.
 // Si la API responde con error, lanza un Error con el mensaje de Laravel.
