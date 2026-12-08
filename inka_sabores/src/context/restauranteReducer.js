@@ -1,6 +1,5 @@
 // ==========================================
 // REDUCER: estado global del restaurante
-// (mismo patrón que counterReducer de la clase de Redux)
 // ==========================================
 export const estadoInicial = {
   mesas: [],
