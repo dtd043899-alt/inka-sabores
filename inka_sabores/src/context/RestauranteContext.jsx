@@ -2,10 +2,10 @@ import { createContext, useContext, useReducer, useEffect, useCallback, useMemo 
 import { restauranteReducer, estadoInicial } from "./restauranteReducer";
 import * as api from "../services/api";
 
-// ==========================================
+// ====================================================
 // CONTEXT: comparte mesas, platos, reservas y bloqueos
 // con todos los componentes sin pasar props
-// ==========================================
+// ====================================================
 const RestauranteContext = createContext();
 
 export function RestauranteProvider({ children }) {
